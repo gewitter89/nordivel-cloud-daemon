@@ -29,11 +29,15 @@ def check_targets() -> tuple[list[str], bool]:
     for name, url in TARGETS:
         try:
             resp = requests.get(url, headers=headers, timeout=15, allow_redirects=True)
-            ok = 200 <= resp.status_code < 400
+            is_cf_shield = resp.status_code == 403 and (
+                "cf-ray" in resp.headers or "cloudflare" in resp.headers.get("server", "").lower()
+            )
+            ok = (200 <= resp.status_code < 400) or is_cf_shield
             icon = "✅" if ok else "⚠️"
             if not ok:
                 has_error = True
-            lines.append(f"{icon} <b>{name}:</b> HTTP {resp.status_code}")
+            note = " (Cloudflare OK)" if is_cf_shield else ""
+            lines.append(f"{icon} <b>{name}:</b> HTTP {resp.status_code}{note}")
         except Exception as exc:
             has_error = True
             lines.append(f"❌ <b>{name}:</b> ERROR ({exc.__class__.__name__})")
